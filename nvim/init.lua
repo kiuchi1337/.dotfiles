@@ -349,7 +349,7 @@ for key, value in pairs({
     K = { vim.lsp.buf.hover, "LSP: Hover documentation" },
     ["<leader>rn"] = { vim.lsp.buf.rename, "LSP: Rename symbol" },
     ["<leader>ca"] = { vim.lsp.buf.code_action, "LSP: Code action" },
-    ["<leader>f"] = {
+    ["<leader>cf"] = {
         function()
             local clients = vim.lsp.get_clients({ bufnr = 0, method = "textDocument/formatting" })
             if #clients == 0 then
@@ -361,7 +361,7 @@ for key, value in pairs({
                 filter = function(client) return client.name == "tinymist" or client.name == "ruff" end,
             })
         end,
-        "LSP: Format file",
+        "Format file",
     },
 }) do
     map("n", key, value[1], { desc = value[2] })
