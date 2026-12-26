@@ -111,6 +111,14 @@ require("mini.clue").setup({
         { mode = "n", keys = "<C-w>" },
     },
     clues = {
+        { mode = "n", keys = "<Leader>c", desc = "Code" },
+        { mode = "n", keys = "<Leader>f", desc = "Pick" },
+        { mode = "n", keys = "<Leader>g", desc = "Git" },
+        { mode = "n", keys = "<Leader>h", desc = "Hunks" },
+        { mode = "x", keys = "<Leader>h", desc = "Hunks" },
+        { mode = "n", keys = "<Leader>m", desc = "Animation" },
+        { mode = "n", keys = "<Leader>s", desc = "Spellcheck" },
+        { mode = "n", keys = "<Leader>t", desc = "Typst" },
         require("mini.clue").gen_clues.builtin_completion(),
         require("mini.clue").gen_clues.g(),
         require("mini.clue").gen_clues.marks(),
@@ -347,7 +355,7 @@ for key, value in pairs(pick) do map("n", key, value[1], { desc = value[2] }) en
 for key, value in pairs({
     gd = { vim.lsp.buf.definition, "LSP: Go to definition" },
     K = { vim.lsp.buf.hover, "LSP: Hover documentation" },
-    ["<leader>rn"] = { vim.lsp.buf.rename, "LSP: Rename symbol" },
+    ["<leader>cr"] = { vim.lsp.buf.rename, "LSP: Rename symbol" },
     ["<leader>ca"] = { vim.lsp.buf.code_action, "LSP: Code action" },
     ["<leader>cf"] = {
         function()
@@ -361,7 +369,7 @@ for key, value in pairs({
                 filter = function(client) return client.name == "tinymist" or client.name == "ruff" end,
             })
         end,
-        "Format file",
+        "LSP: Format file",
     },
 }) do
     map("n", key, value[1], { desc = value[2] })
