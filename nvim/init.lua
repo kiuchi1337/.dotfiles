@@ -1,5 +1,10 @@
 --------------------------------------------------
--- Plugins (Neovim 0.12+)
+-- Plugins (Neovim 0.13+)
+-- mini.nvim
+--   Modules: ai, align, animate, clue, comment, completion, diff, files,
+--            git, icons, indentscope, pairs, pick, statuscolumn, statusline,
+--            tabline, surround
+-- kanagawa.nvim (colorscheme)
 --------------------------------------------------
 
 vim.pack.add({
@@ -8,7 +13,7 @@ vim.pack.add({
 })
 
 --------------------------------------------------
--- Options
+-- Core options
 --------------------------------------------------
 
 -- Leader Key (Space)
@@ -16,6 +21,7 @@ vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
 local opt = vim.opt
+-- shortens vim.opt to opt
 
 -- UI
 opt.termguicolors = true
@@ -23,6 +29,7 @@ opt.cursorline = true
 opt.number = true
 opt.relativenumber = true
 opt.signcolumn = "yes"
+opt.foldcolumn = "auto:1"
 
 -- Indentation
 opt.tabstop = 4
@@ -90,9 +97,23 @@ map("n", "<leader>sl", function()
     vim.cmd.redrawstatus()
 end, { desc = "Switch Spellcheck Language (EN -> DE -> DE+EN)" })
 
-for _, module in ipairs({ "ai", "comment", "files", "git", "pairs", "pick", "surround" }) do
+--------------------------------------------------
+-- mini.nvim: modules with default settings
+--------------------------------------------------
+
+local icons = require("mini.icons")
+icons.setup()
+icons.tweak_lsp_kind()
+
+for _, module in ipairs({
+    "ai", "align", "comment", "files", "git", "indentscope", "pairs", "pick", "surround",
+}) do
     require("mini." .. module).setup()
 end
+
+--------------------------------------------------
+-- mini.clue: keymap hints
+--------------------------------------------------
 
 require("mini.clue").setup({
     triggers = {
@@ -112,6 +133,8 @@ require("mini.clue").setup({
     },
     clues = {
         { mode = "n", keys = "<Leader>c", desc = "Code" },
+        { mode = "n", keys = "<Leader>b", desc = "Checkboxes" },
+        { mode = "x", keys = "<Leader>b", desc = "Checkboxes" },
         { mode = "n", keys = "<Leader>f", desc = "Pick" },
         { mode = "n", keys = "<Leader>g", desc = "Git" },
         { mode = "n", keys = "<Leader>h", desc = "Hunks" },
@@ -133,6 +156,10 @@ require("mini.clue").setup({
         },
     },
 })
+
+--------------------------------------------------
+-- mini.animate: animations
+--------------------------------------------------
 
 local animate = require("mini.animate")
 vim.api.nvim_set_hl(0, "MiniAnimateCursor", {
@@ -173,12 +200,27 @@ map("n", "<leader>ma", function()
 end, { desc = "Toggle mini.animate" })
 
 --------------------------------------------------
--- MINI Setup
+-- mini.nvim: interface and completion
 --------------------------------------------------
 
+-- Diff signs
 require("mini.diff").setup({
     view = { style = "sign", signs = { add = "▒", change = "▒", delete = "▒" } },
 })
+
+-- Statuscolumn, tabline, and statusline
+local statuscolumn = require("mini.statuscolumn")
+statuscolumn.setup({
+    content = statuscolumn.gen_content.main({
+        { format = "=lfs", sep = "▏" },
+        { pos = "cursor", sep = "▍" },
+        { ltype = "virt", lnum = "•" },
+        { ltype = "wrap", lnum = "↳" },
+        { win = "inactive", sep = " " },
+    }),
+    dim_inactive = true,
+})
+require("mini.tabline").setup()
 
 local statusline = require("mini.statusline")
 statusline.setup({
@@ -205,6 +247,7 @@ statusline.setup({
     },
 })
 
+-- Completion
 require("mini.completion").setup({
     sources = {
         { name = "lsp", freq = 1 },
@@ -215,6 +258,11 @@ require("mini.completion").setup({
     fallback_action = function() return "" end,
 })
 
+--------------------------------------------------
+-- Language servers
+--------------------------------------------------
+
+-- Python: basedpyright and Ruff
 vim.api.nvim_create_autocmd("FileType", {
     pattern = "python",
     callback = function(args)
@@ -226,7 +274,7 @@ vim.api.nvim_create_autocmd("FileType", {
         local root = found[1] and vim.fs.dirname(found[1]) or vim.fn.getcwd()
         local bin = root .. "/.pixi/envs/default/bin"
         local executables = {
-            pyright = { bin .. "/pyright-langserver", "pyright-langserver" },
+            basedpyright = { bin .. "/basedpyright-langserver", "basedpyright-langserver" },
             ruff = { bin .. "/ruff", "ruff" },
             python = { bin .. "/python", "python" },
         }
@@ -246,10 +294,10 @@ vim.api.nvim_create_autocmd("FileType", {
             end
         end
 
-        if not active("pyright") and vim.fn.executable(executables.pyright) == 1 then
+        if not active("basedpyright") and vim.fn.executable(executables.basedpyright) == 1 then
             vim.lsp.start({
-                name = "pyright",
-                cmd = { executables.pyright, "--stdio" },
+                name = "basedpyright",
+                cmd = { executables.basedpyright, "--stdio" },
                 root_dir = root,
                 settings = { python = { pythonPath = executables.python } },
             }, { bufnr = args.buf })
@@ -264,6 +312,73 @@ vim.api.nvim_create_autocmd("FileType", {
     end,
 })
 
+-- Markdown: rumdl
+local function markdown_project(bufnr)
+    local name = vim.api.nvim_buf_get_name(bufnr)
+    local found = vim.fs.find(
+        { "pixi.toml", ".rumdl.toml", "rumdl.toml", "pyproject.toml", ".git" },
+        { upward = true, path = name ~= "" and name or nil }
+    )
+    local root = found[1] and vim.fs.dirname(found[1]) or vim.fn.getcwd()
+    local local_rumdl = root .. "/.pixi/envs/default/bin/rumdl"
+    local rumdl = vim.fn.executable(local_rumdl) == 1 and local_rumdl or "rumdl"
+
+    return root, vim.fn.executable(rumdl) == 1 and rumdl or nil
+end
+
+vim.api.nvim_create_autocmd("FileType", {
+    pattern = "markdown",
+    callback = function(args)
+        local root, rumdl = markdown_project(args.buf)
+        if not rumdl then return end
+
+        for _, client in ipairs(vim.lsp.get_clients({ bufnr = args.buf })) do
+            if client.name == "rumdl" then return end
+        end
+
+        vim.lsp.start({
+            name = "rumdl",
+            cmd = { rumdl, "server" },
+            root_dir = root,
+        }, { bufnr = args.buf })
+    end,
+})
+
+local function toggle_markdown_checkboxes(first_line, last_line)
+    if vim.bo.filetype ~= "markdown" then
+        vim.notify("Current buffer is not a Markdown file", vim.log.levels.WARN)
+        return
+    end
+
+    local lines = vim.api.nvim_buf_get_lines(0, first_line - 1, last_line, false)
+    local changed = false
+    for i, line in ipairs(lines) do
+        local prefix, state, suffix = line:match("^(%s*[-+*]%s+%[)([ xX])(%].*)$")
+        if prefix then
+            lines[i] = prefix .. (state == " " and "x" or " ") .. suffix
+            changed = true
+        end
+    end
+
+    if not changed then
+        vim.notify("No Markdown checkboxes in the selected line(s)", vim.log.levels.WARN)
+        return
+    end
+
+    vim.api.nvim_buf_set_lines(0, first_line - 1, last_line, false, lines)
+end
+
+map("n", "<leader>bb", function()
+    local line = vim.fn.line(".")
+    toggle_markdown_checkboxes(line, line)
+end, { desc = "Toggle Markdown checkbox" })
+map("x", "<leader>bb", function()
+    local anchor = vim.fn.getpos("v")[2]
+    local cursor = vim.fn.line(".")
+    toggle_markdown_checkboxes(math.min(anchor, cursor), math.max(anchor, cursor))
+end, { desc = "Toggle Markdown checkboxes" })
+
+-- Typst: Tinymist
 local function typst_project()
     local name = vim.api.nvim_buf_get_name(0)
     local found = vim.fs.find({ "typst.toml", "pixi.toml", ".git" }, {
@@ -300,6 +415,10 @@ vim.api.nvim_create_autocmd("FileType", {
     end,
 })
 
+--------------------------------------------------
+-- Typst commands
+--------------------------------------------------
+
 map("n", "<leader>tc", function()
     if vim.bo.filetype ~= "typst" then
         vim.notify("Current buffer is not a Typst file", vim.log.levels.WARN)
@@ -325,6 +444,10 @@ map("n", "<leader>tc", function()
     end)
 end, { desc = "Typst: Compile file" })
 
+--------------------------------------------------
+-- LSP information command
+--------------------------------------------------
+
 vim.api.nvim_create_user_command("LspInfo", function()
     local clients = vim.lsp.get_clients({ bufnr = 0 })
     if #clients == 0 then
@@ -341,6 +464,10 @@ vim.api.nvim_create_user_command("LspInfo", function()
     end
 end, { desc = "Show active LSP client info for current buffer" })
 
+--------------------------------------------------
+-- File and completion keymaps
+--------------------------------------------------
+
 map("n", "-", function() MiniFiles.open() end, { desc = "Open MiniFiles" })
 map("i", "<Tab>", [[pumvisible() ? "\<C-n>" : "\<Tab>"]], { expr = true, replace_keycodes = false })
 map("i", "<S-Tab>", [[pumvisible() ? "\<C-p>" : "\<S-Tab>"]], { expr = true, replace_keycodes = false })
@@ -351,6 +478,10 @@ local pick = {
     ["<leader>fb"] = { MiniPick.builtin.buffers, "Pick buffers" },
 }
 for key, value in pairs(pick) do map("n", key, value[1], { desc = value[2] }) end
+
+--------------------------------------------------
+-- LSP keymaps
+--------------------------------------------------
 
 for key, value in pairs({
     gd = { vim.lsp.buf.definition, "LSP: Go to definition" },
@@ -366,7 +497,9 @@ for key, value in pairs({
             end
             vim.lsp.buf.format({
                 async = true,
-                filter = function(client) return client.name == "tinymist" or client.name == "ruff" end,
+                filter = function(client)
+                    return client.name == "tinymist" or client.name == "ruff" or client.name == "rumdl"
+                end,
             })
         end,
         "LSP: Format file",
@@ -375,6 +508,10 @@ for key, value in pairs({
     map("n", key, value[1], { desc = value[2] })
 end
 
+--------------------------------------------------
+-- Git and diff keymaps
+--------------------------------------------------
+
 map("n", "]h", function() MiniDiff.goto_hunk("next") end, { desc = "Next hunk" })
 map("n", "[h", function() MiniDiff.goto_hunk("prev") end, { desc = "Previous hunk" })
 for _, mode in ipairs({ "n", "x" }) do
@@ -382,6 +519,10 @@ for _, mode in ipairs({ "n", "x" }) do
     map(mode, "<leader>hr", 'v:lua.MiniDiff.operator("reset")', { expr = mode == "n", desc = "Reset hunk" })
 end
 map("n", "<leader>gc", function() MiniGit.show_at_cursor() end, { desc = "Git details at cursor" })
+
+--------------------------------------------------
+-- Register picker
+--------------------------------------------------
 
 map("n", "<leader>fr", function()
     local registers = { '"', "-", ":", ".", "%", "#", "/", "=", "?", "_" }
