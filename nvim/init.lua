@@ -106,7 +106,7 @@ icons.setup()
 icons.tweak_lsp_kind()
 
 for _, module in ipairs({
-    "ai", "align", "comment", "files", "git", "indentscope", "pairs", "pick", "surround",
+    "ai", "align", "comment", "extra", "files", "git", "indentscope", "pairs", "pick", "surround",
 }) do
     require("mini." .. module).setup()
 end
@@ -519,6 +519,13 @@ for _, mode in ipairs({ "n", "x" }) do
     map(mode, "<leader>hr", 'v:lua.MiniDiff.operator("reset")', { expr = mode == "n", desc = "Reset hunk" })
 end
 map("n", "<leader>gc", function() MiniGit.show_at_cursor() end, { desc = "Git details at cursor" })
+map("n", "<leader>gB", function() MiniExtra.pickers.git_branches() end, { desc = "Git: Browse branches" })
+map("n", "<leader>gC", function() MiniExtra.pickers.git_commits() end, { desc = "Git: Browse commits" })
+map("n", "<leader>gf", function() MiniExtra.pickers.git_files() end, { desc = "Git: Browse tracked files" })
+map("n", "<leader>gh", function() MiniExtra.pickers.git_hunks() end, { desc = "Git: Browse unstaged hunks" })
+map("n", "<leader>gH", function() MiniExtra.pickers.git_hunks({ scope = "staged" }) end, {
+    desc = "Git: Browse staged hunks",
+})
 
 --------------------------------------------------
 -- Register picker
