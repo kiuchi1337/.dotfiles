@@ -1,7 +1,7 @@
 --------------------------------------------------
 -- Plugins (Neovim 0.13+)
 -- mini.nvim
---   Modules: ai, align, animate, clue, comment, completion, diff, files,
+--   Modules: ai, align, animate, basics, clue, comment, completion, diff, files,
 --            git, icons, indentscope, pairs, pick, statuscolumn, statusline,
 --            tabline, surround
 -- kanagawa.nvim (colorscheme)
@@ -111,6 +111,16 @@ for _, module in ipairs({
     require("mini." .. module).setup()
 end
 
+require("mini.basics").setup({
+    mappings = {
+        windows = true,
+        search = true,
+    },
+    autocommands = {
+        basic = true,
+    },
+})
+
 --------------------------------------------------
 -- mini.clue: keymap hints
 --------------------------------------------------
@@ -142,6 +152,12 @@ require("mini.clue").setup({
         { mode = "n", keys = "<Leader>m", desc = "Animation" },
         { mode = "n", keys = "<Leader>s", desc = "Spellcheck" },
         { mode = "n", keys = "<Leader>t", desc = "Typst" },
+        { mode = "n", keys = "<Leader><Tab>", desc = "Tabs" },
+        { mode = "n", keys = "<Leader><Tab><Tab>", desc = "New tab" },
+        { mode = "n", keys = "<Leader><Tab>n", desc = "Next tab" },
+        { mode = "n", keys = "<Leader><Tab>p", desc = "Previous tab" },
+        { mode = "n", keys = "<Leader><Tab>c", desc = "Close tab" },
+        { mode = "n", keys = "<Leader><Tab>o", desc = "Keep current tab only" },
         require("mini.clue").gen_clues.builtin_completion(),
         require("mini.clue").gen_clues.g(),
         require("mini.clue").gen_clues.marks(),
@@ -467,6 +483,12 @@ end, { desc = "Show active LSP client info for current buffer" })
 --------------------------------------------------
 -- File and completion keymaps
 --------------------------------------------------
+
+map("n", "<leader><Tab><Tab>", "<cmd>tabnew<cr>", { desc = "New tab" })
+map("n", "<leader><Tab>n", "<cmd>tabnext<cr>", { desc = "Next tab" })
+map("n", "<leader><Tab>p", "<cmd>tabprevious<cr>", { desc = "Previous tab" })
+map("n", "<leader><Tab>c", "<cmd>tabclose<cr>", { desc = "Close tab" })
+map("n", "<leader><Tab>o", "<cmd>tabonly<cr>", { desc = "Keep current tab only" })
 
 map("n", "-", function() MiniFiles.open() end, { desc = "Open MiniFiles" })
 map("i", "<Tab>", [[pumvisible() ? "\<C-n>" : "\<Tab>"]], { expr = true, replace_keycodes = false })
