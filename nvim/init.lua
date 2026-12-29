@@ -13,6 +13,21 @@ vim.pack.add({
 })
 
 --------------------------------------------------
+-- Matrix Intro
+--------------------------------------------------
+
+vim.api.nvim_create_autocmd("VimEnter", {
+  callback = function()
+    if vim.fn.argc() == 0 then
+      dofile(vim.fn.stdpath("config") .. "/matrix.lua").start()
+    end
+  end,
+})
+
+-- ASCII Fallback: matrix.lua -> matrix_ascii.lua
+-- Skip with Anykey
+
+--------------------------------------------------
 -- Core options
 --------------------------------------------------
 
