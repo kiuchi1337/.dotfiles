@@ -4,11 +4,15 @@
 --   Modules: ai, align, animate, basics, clue, comment, completion, diff, files,
 --            git, icons, indentscope, pairs, pick, statuscolumn, statusline,
 --            tabline, surround
+-- mini.extra
+-- mini.notify
 -- kanagawa.nvim (colorscheme)
 --------------------------------------------------
 
 vim.pack.add({
     "https://github.com/nvim-mini/mini.nvim",
+    "https://github.com/echasnovski/mini.extra",
+    "https://github.com/nvim-mini/mini.notify",
     "https://github.com/rebelot/kanagawa.nvim",
 })
 
@@ -100,7 +104,7 @@ end
 map("n", "<leader>st", function()
     vim.wo.spell = not vim.wo.spell
     local state = vim.wo.spell and "ACTIVATED (" .. table.concat(opt.spelllang:get(), ",") .. ")" or "DEACTIVATED"
-    print("Spellcheck: " .. state)
+    vim.notify("Spellcheck: " .. state, vim.log.levels.INFO)
     vim.cmd.redrawstatus()
 end, { desc = "Toggle Spellcheck (On/Off)" })
 
@@ -108,9 +112,58 @@ map("n", "<leader>sl", function()
     spell_index = spell_index % #spell_languages + 1
     opt.spelllang = spell_languages[spell_index]
     vim.wo.spell = true
-    print("Spellcheck language changed to: " .. table.concat(opt.spelllang:get(), ","):upper())
+    vim.notify("Spellcheck language changed to: " .. table.concat(opt.spelllang:get(), ","):upper(), vim.log.levels.INFO)
     vim.cmd.redrawstatus()
 end, { desc = "Switch Spellcheck Language (EN -> DE -> DE+EN)" })
+map("n", "<leader>ss", function() MiniExtra.pickers.spellsuggest() end, { desc = "Spelling suggestions" })
+map("n", "<leader>sd", function()
+    local word = vim.fn.expand("<cword>")
+    if word == "" then
+        vim.notify("No word under cursor", vim.log.levels.WARN)
+        return
+    end
+
+    vim.cmd.normal({ args = { "zg" }, bang = true })
+    vim.notify("Added to dictionary: " .. word, vim.log.levels.INFO)
+end, { desc = "Add word to dictionary" })
+map("n", "<leader>sn", "]s", { desc = "Next spelling error" })
+map("n", "<leader>sp", "[s", { desc = "Previous spelling error" })
+map("n", "<leader>sD", function()
+    local spellfile = vim.bo.spellfile
+    if spellfile == "" then
+        local language = vim.split(vim.bo.spelllang, ",", { plain = true })[1]
+        if not language or language == "" then
+            vim.notify("No spell language is configured", vim.log.levels.ERROR)
+            return
+        end
+
+        local runtime_dir
+        for _, dir in ipairs(vim.opt.runtimepath:get()) do
+            if vim.fn.filewritable(dir) == 2 then
+                runtime_dir = dir
+                break
+            end
+        end
+        if not runtime_dir then
+            vim.notify("No writable runtime directory for the spell dictionary", vim.log.levels.ERROR)
+            return
+        end
+
+        spellfile = vim.fs.joinpath(runtime_dir, "spell", language .. "." .. vim.o.encoding .. ".add")
+    end
+
+    local path = vim.fn.expand(vim.split(spellfile, ",", { plain = true })[1])
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    vim.cmd({ cmd = "edit", args = { path } })
+end, { desc = "Edit spelling dictionary" })
+
+vim.api.nvim_create_autocmd("BufWritePost", {
+    pattern = "*.add",
+    callback = function(args)
+        vim.cmd({ cmd = "mkspell", bang = true, args = { args.file } })
+        vim.notify("Spell dictionary rebuilt", vim.log.levels.INFO)
+    end,
+})
 
 --------------------------------------------------
 -- mini.nvim: modules with default settings
@@ -121,7 +174,7 @@ icons.setup()
 icons.tweak_lsp_kind()
 
 for _, module in ipairs({
-    "ai", "align", "comment", "extra", "files", "git", "indentscope", "pairs", "pick", "surround",
+    "ai", "align", "comment", "extra", "files", "git", "indentscope", "notify", "pairs", "pick", "surround",
 }) do
     require("mini." .. module).setup()
 end
@@ -162,11 +215,18 @@ require("mini.clue").setup({
         { mode = "x", keys = "<Leader>b", desc = "Checkboxes" },
         { mode = "n", keys = "<Leader>f", desc = "Pick" },
         { mode = "n", keys = "<Leader>g", desc = "Git" },
-        { mode = "n", keys = "<Leader>h", desc = "Hunks" },
-        { mode = "x", keys = "<Leader>h", desc = "Hunks" },
+        { mode = "n", keys = "<Leader>gh", desc = "Hunks" },
         { mode = "n", keys = "<Leader>m", desc = "Animation" },
         { mode = "n", keys = "<Leader>s", desc = "Spellcheck" },
+        { mode = "n", keys = "<Leader>ss", desc = "Spelling suggestions" },
+        { mode = "n", keys = "<Leader>sd", desc = "Add word to dictionary" },
+        { mode = "n", keys = "<Leader>sn", desc = "Next spelling error" },
+        { mode = "n", keys = "<Leader>sp", desc = "Previous spelling error" },
+        { mode = "n", keys = "<Leader>sD", desc = "Edit spelling dictionary" },
         { mode = "n", keys = "<Leader>t", desc = "Typst" },
+        { mode = "n", keys = "<Leader>N", desc = "Notification history" },
+        { mode = "n", keys = "<Leader>R", desc = "Restart Neovim" },
+        { mode = "n", keys = "<Leader>U", desc = "Update plugins" },
         { mode = "n", keys = "<Leader><Tab>", desc = "Tabs" },
         { mode = "n", keys = "<Leader><Tab><Tab>", desc = "New tab" },
         { mode = "n", keys = "<Leader><Tab>n", desc = "Next tab" },
@@ -446,6 +506,17 @@ vim.api.nvim_create_autocmd("FileType", {
     end,
 })
 
+local notified_lsp_clients = {}
+vim.api.nvim_create_autocmd("LspAttach", {
+    callback = function(args)
+        local client = vim.lsp.get_client_by_id(args.data.client_id)
+        if not client or notified_lsp_clients[client.id] then return end
+
+        notified_lsp_clients[client.id] = true
+        vim.notify("Connected: " .. client.name, vim.log.levels.INFO)
+    end,
+})
+
 --------------------------------------------------
 -- Typst commands
 --------------------------------------------------
@@ -464,6 +535,7 @@ map("n", "<leader>tc", function()
 
     if vim.bo.modified then vim.cmd.write() end
     local file = vim.api.nvim_buf_get_name(0)
+    vim.notify("Compiling Typst...", vim.log.levels.INFO)
     vim.system({ tinymist, "compile", file }, { cwd = root }, function(result)
         vim.schedule(function()
             if result.code == 0 then
@@ -498,6 +570,10 @@ end, { desc = "Show active LSP client info for current buffer" })
 --------------------------------------------------
 -- File and completion keymaps
 --------------------------------------------------
+
+map("n", "<leader>U", function() vim.pack.update() end, { desc = "Update plugins" })
+map("n", "<leader>R", "<cmd>restart<cr>", { desc = "Restart Neovim" })
+map("n", "<leader>N", function() MiniNotify.show_history() end, { desc = "Notification history" })
 
 map("n", "<leader><Tab><Tab>", "<cmd>tabnew<cr>", { desc = "New tab" })
 map("n", "<leader><Tab>n", "<cmd>tabnext<cr>", { desc = "Next tab" })
@@ -552,15 +628,15 @@ end
 map("n", "]h", function() MiniDiff.goto_hunk("next") end, { desc = "Next hunk" })
 map("n", "[h", function() MiniDiff.goto_hunk("prev") end, { desc = "Previous hunk" })
 for _, mode in ipairs({ "n", "x" }) do
-    map(mode, "<leader>hs", 'v:lua.MiniDiff.operator("apply")', { expr = mode == "n", desc = "Stage hunk" })
-    map(mode, "<leader>hr", 'v:lua.MiniDiff.operator("reset")', { expr = mode == "n", desc = "Reset hunk" })
+    map(mode, "<leader>ghs", 'v:lua.MiniDiff.operator("apply")', { expr = mode == "n", desc = "Stage hunk" })
+    map(mode, "<leader>ghr", 'v:lua.MiniDiff.operator("reset")', { expr = mode == "n", desc = "Reset hunk" })
 end
 map("n", "<leader>gc", function() MiniGit.show_at_cursor() end, { desc = "Git details at cursor" })
 map("n", "<leader>gB", function() MiniExtra.pickers.git_branches() end, { desc = "Git: Browse branches" })
 map("n", "<leader>gC", function() MiniExtra.pickers.git_commits() end, { desc = "Git: Browse commits" })
 map("n", "<leader>gf", function() MiniExtra.pickers.git_files() end, { desc = "Git: Browse tracked files" })
-map("n", "<leader>gh", function() MiniExtra.pickers.git_hunks() end, { desc = "Git: Browse unstaged hunks" })
-map("n", "<leader>gH", function() MiniExtra.pickers.git_hunks({ scope = "staged" }) end, {
+map("n", "<leader>ghU", function() MiniExtra.pickers.git_hunks() end, { desc = "Git: Browse unstaged hunks" })
+map("n", "<leader>ghS", function() MiniExtra.pickers.git_hunks({ scope = "staged" }) end, {
     desc = "Git: Browse staged hunks",
 })
 
