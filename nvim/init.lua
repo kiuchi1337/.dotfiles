@@ -248,6 +248,13 @@ require("mini.clue").setup({
     },
 })
 
+vim.api.nvim_create_autocmd("FileType", {
+    pattern = "diff",
+    callback = function(args)
+        MiniClue.ensure_buf_triggers(args.buf)
+    end,
+})
+
 --------------------------------------------------
 -- mini.animate: animations
 --------------------------------------------------
